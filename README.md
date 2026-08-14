@@ -1,6 +1,6 @@
-# Pflichtarten Trainer
+# Naturquiz
 
-Interaktives Bilderquiz für die Pflanzen- und Tierarten aus dem Freiberger Pflichtartenheft (12. Auflage 2020).
+Interaktives Naturquiz für Pflanzen, Tiere, Tiergruppen und Vogelstimmen. Ausgangsbasis ist das Freiberger Pflichtartenheft (12. Auflage 2020); die Artenliste wurde darüber hinaus erweitert.
 
 ## Starten
 
@@ -31,6 +31,7 @@ Die Oberfläche, Artliste, Merkmale und bereits verwendete Fotos funktionieren o
 - automatische Ersatzfotos in Quiz und Artenliste bei defekten oder kurzzeitig unerreichbaren Bilddateien
 - mehrere Ansichten derselben Beobachtung bei Gräsern, Binsen, Seggen und Farnen
 - schnelle Suche nach Arten, Aliasen, Gattungen, Familien und Ordnungen
+- skalierbare Artenübersicht mit Taxonomiefilter, Sortierung, Trefferzahlen, Raster- und Listenansicht
 - unbeschnittene Bild-Großansicht in Quiz und Artenliste
 - Wikimedia Commons als Bild-Fallback
 - mobil optimierter Audioplayer mit mehreren Format- und Quellen-Fallbacks
@@ -42,5 +43,17 @@ Die Oberfläche, Artliste, Merkmale und bereits verwendete Fotos funktionieren o
 - Endloslauf mit seltenen, zufälligen Wiederholungen und garantierter Artenabdeckung
 - Sitzungsstatistik mit Trefferquote, Fragenzahl, Wiederholungen und Abdeckung
 - responsive Feldheft-Gestaltung mit Baskerville Old Face und JetBrains Mono Light
+- erweitertes Zusatzset: 46 weitere Pflanzen, 78 weitere Tierarten und 40 davon mit Vogelstimmenmodus
+- jede neue Art sowie die bisher fehlenden Tierarten mit kurzen Bestimmungsmerkmalen und bei Vögeln Laut-Hinweisen
+- quellenbasierte Artportraits mit eigener Pflanzen- und Tierstruktur, ausführlicher GBIF-Taxonomie und Nachweiskarte
+- automatisch geladene Wikipedia-Kurzportraits sowie typisierte Beziehungen aus GloBI, jeweils mit Attribution und Fachlink
+- 8.908 offline verfügbare europäische Pflanzentaxa mit harmonisierten Licht-, Temperatur-, Feuchte-, Reaktions-, Nährstoff- und Salzzeigerwerten
+- Pflanzen-Fachlinks zu FloraWeb und InfoFlora sowie Tier-Fachlinks zur IUCN Red List und bei Vögeln zu xeno-canto
+
+Die ergänzten Pflanzenmerkmale wurden gegen die Artsteckbriefe von [FloraWeb/BfN](https://www.floraweb.de/) geprüft. Für Vogel-Lebensräume und Lautcharaktere dienten die [LBV-Artenporträts](https://www.lbv.de/ratgeber/naturwissen/artenportraits/) und der [LBV-Leitfaden zur Stimmerkennung](https://www.lbv.de/ratgeber/voegel-an-ihrer-stimme-erkennen/) als fachliche Referenz. Die Aufnahmen selbst werden weiterhin dynamisch von Wikimedia Commons und iNaturalist geladen.
+
+Die Artportraits trennen lokale Lernmerkmale von externen Daten. Taxonomie und Fundnachweise kommen über die offene [GBIF-API](https://techdocs.gbif.org/en/openapi/), Kurzbeschreibungen aus der deutschsprachigen Wikipedia unter CC BY-SA und dokumentierte biotische Beziehungen aus [GloBI](https://www.globalbioticinteractions.org/). Die europäischen Zeigerwerte stammen aus [Tichý et al. (2023), Version 2.0](https://doi.org/10.5281/zenodo.7427088) unter CC BY 4.0. Fundkarten zeigen publizierte Nachweise und sind nicht mit vollständigen Verbreitungsarealen gleichzusetzen.
+
+FloraWeb stellt die umfangreichen Steckbrieffelder derzeit nicht vollständig über eine offene Profil-API bereit. Die IUCN-API benötigt einen geschützten Zugangsschlüssel, der nicht in einer statischen PWA veröffentlicht werden darf. Deshalb werden diese Portale als nachvollziehbare Fachlinks eingebunden, statt ihre Seiten automatisiert zu kopieren.
 
 Tiergruppen werden auf der im Heft verlangten Ebene abgefragt. Die Frage nennt deshalb ausdrücklich den Rang, zum Beispiel Ordnung oder Familie.

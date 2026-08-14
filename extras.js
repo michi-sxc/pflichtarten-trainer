@@ -1,16 +1,22 @@
 // browse + stats view logic — loaded after app.js via defer
 
-const BROWSE_PAGE = 24;
+const BROWSE_PAGE = 36;
 const BROWSE_IMAGE_CONCURRENCY = 4;
 let browseOffset = 0;
 let browseFilter = "all";
 let browseSearch = "";
+let browseTaxonomy = "all";
+let browseSort = "name";
+let browseLayout = "grid";
+let browseResults = [];
 let browseObserver = null;
+let browsePagingObserver = null;
 let browseGeneration = 0;
 let browseImageActive = 0;
 let browseImageQueue = [];
 let browseSearchTimer;
 const browsePhotoCache = new Map();
+const browseCollator = new Intl.Collator("de", { sensitivity: "base", numeric: true });
 let statsSort = { key: "name", direction: 1 };
 
 function compactBrowseSearch(value) {
@@ -50,27 +56,62 @@ function matchesBrowseSearch(item, terms) {
 
 function browseFiltered() {
   const terms = [...new Set(normalizeBrowseSearch(browseSearch).split(" ").filter(Boolean))];
-  return SPECIES.filter(item => {
-    if (browseFilter === "plant" && item.group !== "plant") return false;
-    if (browseFilter === "animal" && item.group !== "animal") return false;
+  const items = SPECIES.filter(item => {
+    if (browseFilter === "plant" && (item.group !== "plant" || item.kind !== "species")) return false;
+    if (browseFilter === "animal" && (item.group !== "animal" || item.kind !== "species")) return false;
     if (browseFilter === "taxon" && item.kind !== "taxon") return false;
     if (browseFilter === "marked" && !getStat(item).marked) return false;
+    if (browseTaxonomy !== "all" && TAXONOMY_BY_ID[item.id]?.key !== browseTaxonomy) return false;
     if (terms.length && !matchesBrowseSearch(item, terms)) return false;
     return true;
   });
+  return items.sort((a, b) => {
+    if (browseSort === "latin") return browseCollator.compare(a.latin, b.latin);
+    if (browseSort === "level") {
+      const aStat = getStat(a);
+      const bStat = getStat(b);
+      return Number(bStat.mistake) - Number(aStat.mistake) || aStat.level - bStat.level ||
+        aStat.seen - bStat.seen || browseCollator.compare(a.german, b.german);
+    }
+    return browseCollator.compare(a.german, b.german);
+  });
+}
+
+function browseTypeCounts() {
+  return {
+    all: SPECIES.length,
+    plant: SPECIES.filter(item => item.group === "plant" && item.kind === "species").length,
+    animal: SPECIES.filter(item => item.group === "animal" && item.kind === "species").length,
+    taxon: SPECIES.filter(item => item.kind === "taxon").length,
+    marked: SPECIES.filter(item => getStat(item).marked).length
+  };
+}
+
+function updateBrowseSummary() {
+  const shown = Math.min(browseOffset, browseResults.length);
+  elements.browseCount.textContent = browseResults.length
+    ? `${shown} von ${browseResults.length} Einträgen angezeigt`
+    : "0 Einträge";
+  elements.browseReset.hidden = !browseSearch && browseFilter === "all" && browseTaxonomy === "all";
+  elements.browseSearchClear.hidden = !elements.browseSearch.value;
+  const counts = browseTypeCounts();
+  for (const [filter, count] of Object.entries(counts)) {
+    const target = document.querySelector(`[data-filter-count="${filter}"]`);
+    if (target) target.textContent = count;
+  }
 }
 
 function renderBrowsePage() {
-  const items = browseFiltered();
-  if (!items.length && browseOffset === 0) {
+  if (!browseResults.length && browseOffset === 0) {
     const empty = document.createElement("p");
     empty.className = "browse-empty";
     empty.textContent = browseSearch ? `Keine Treffer für „${browseSearch}“` : "Keine Arten in dieser Auswahl";
     elements.browseGrid.appendChild(empty);
     elements.browseMore.hidden = true;
+    updateBrowseSummary();
     return;
   }
-  const slice = items.slice(browseOffset, browseOffset + BROWSE_PAGE);
+  const slice = browseResults.slice(browseOffset, browseOffset + BROWSE_PAGE);
   const frag = document.createDocumentFragment();
 
   for (const item of slice) {
@@ -92,6 +133,14 @@ function renderBrowsePage() {
     body.className = "browse-card-body";
     body.innerHTML = `<strong>${escapeHtml(item.german)}</strong><em>${escapeHtml(item.latin)}</em>`;
 
+    const taxonomy = TAXONOMY_BY_ID[item.id];
+    if (taxonomy) {
+      const classification = document.createElement("span");
+      classification.className = "browse-card-taxonomy";
+      classification.textContent = `${taxonomy.german} · ${taxonomy.latin}`;
+      body.appendChild(classification);
+    }
+
     const feat = FEATURES[item.id];
     if (feat) {
       const p = document.createElement("p");
@@ -104,6 +153,13 @@ function renderBrowsePage() {
     level.textContent = stat.seen === 0 ? "neu" : `Lv ${stat.level}`;
     body.appendChild(level);
 
+    const profile = document.createElement("button");
+    profile.type = "button";
+    profile.className = "browse-profile-button";
+    profile.textContent = item.kind === "species" ? "Artportrait" : "Gruppenportrait";
+    profile.addEventListener("click", () => openSpeciesProfile(item));
+    body.appendChild(profile);
+
     const mark = document.createElement("label");
     mark.className = "browse-card-mark";
     const cb = document.createElement("input");
@@ -114,6 +170,8 @@ function renderBrowsePage() {
       state.stats[item.id] = stat;
       saveStats();
       updateHeader();
+      updateBrowseSummary();
+      if (browseFilter === "marked" && !cb.checked) resetBrowse();
     });
     mark.appendChild(cb);
     mark.appendChild(document.createTextNode("merken"));
@@ -125,7 +183,8 @@ function renderBrowsePage() {
 
   elements.browseGrid.appendChild(frag);
   browseOffset += slice.length;
-  elements.browseMore.hidden = browseOffset >= items.length;
+  elements.browseMore.hidden = browseOffset >= browseResults.length;
+  updateBrowseSummary();
 
   // lazy-load images for newly added cards
   lazyLoadBrowseImages();
@@ -321,24 +380,95 @@ function resetBrowse() {
   browseObserver?.disconnect();
   browseObserver = null;
   elements.browseGrid.replaceChildren();
+  browseResults = browseFiltered();
   renderBrowsePage();
 }
 
+function setBrowseLayout(layout) {
+  browseLayout = layout;
+  const isList = layout === "list";
+  elements.browseGrid.classList.toggle("list", isList);
+  elements.browseLayout.setAttribute("aria-pressed", String(isList));
+  elements.browseLayout.textContent = isList ? "Rasteransicht" : "Listenansicht";
+  try { localStorage.setItem("naturquiz-browse-layout", layout); }
+  catch { /* optional preference */ }
+}
+
+function fillBrowseTaxonomy() {
+  for (const [group, label] of [["plant", "Pflanzenfamilien"], ["animal", "Tierordnungen"]]) {
+    const section = document.createElement("optgroup");
+    section.label = label;
+    for (const taxon of TAXON_FILTERS[group]) {
+      const option = document.createElement("option");
+      option.value = taxon.key;
+      option.textContent = `${taxon.german} (${taxon.latin})`;
+      section.appendChild(option);
+    }
+    elements.browseTaxonomy.appendChild(section);
+  }
+}
+
+function clearBrowseFilters() {
+  browseSearch = "";
+  browseFilter = "all";
+  browseTaxonomy = "all";
+  elements.browseSearch.value = "";
+  elements.browseTaxonomy.value = "all";
+  for (const button of document.querySelectorAll(".browse-filter")) {
+    button.classList.toggle("active", button.dataset.filter === "all");
+  }
+  resetBrowse();
+  elements.browseSearch.focus();
+}
+
 function initBrowse() {
+  fillBrowseTaxonomy();
+  try { browseLayout = localStorage.getItem("naturquiz-browse-layout") === "list" ? "list" : "grid"; }
+  catch { browseLayout = "grid"; }
+  setBrowseLayout(browseLayout);
   elements.browseBack.addEventListener("click", () => showView("setup"));
   elements.browseSearch.addEventListener("input", () => {
+    elements.browseSearchClear.hidden = !elements.browseSearch.value;
     window.clearTimeout(browseSearchTimer);
     browseSearchTimer = window.setTimeout(() => {
       browseSearch = elements.browseSearch.value.trim();
       resetBrowse();
     }, 180);
   });
+  elements.browseSearchClear.addEventListener("click", () => {
+    elements.browseSearch.value = "";
+    browseSearch = "";
+    resetBrowse();
+    elements.browseSearch.focus();
+  });
+  elements.browseTaxonomy.addEventListener("change", () => {
+    browseTaxonomy = elements.browseTaxonomy.value;
+    resetBrowse();
+  });
+  elements.browseSort.addEventListener("change", () => {
+    browseSort = elements.browseSort.value;
+    resetBrowse();
+  });
+  elements.browseLayout.addEventListener("click", () => setBrowseLayout(browseLayout === "grid" ? "list" : "grid"));
+  elements.browseReset.addEventListener("click", clearBrowseFilters);
   elements.browseMore.addEventListener("click", renderBrowsePage);
+  if ("IntersectionObserver" in window) {
+    browsePagingObserver = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting) && !elements.browseMore.hidden) renderBrowsePage();
+    }, { rootMargin: "320px" });
+    browsePagingObserver.observe(elements.browseMore);
+  }
   for (const btn of elements.browseGrid.parentElement.querySelectorAll(".browse-filter")) {
     btn.addEventListener("click", () => {
       for (const b of btn.parentElement.children) b.classList.remove("active");
       btn.classList.add("active");
       browseFilter = btn.dataset.filter;
+      const selectedTaxonomy = Object.values(TAXON_FILTERS).flat().find(taxon => taxon.key === browseTaxonomy);
+      if (selectedTaxonomy && ((browseFilter === "plant" && selectedTaxonomy.group !== "plant") ||
+          (browseFilter === "animal" && selectedTaxonomy.group !== "animal") || browseFilter === "taxon")) {
+        browseTaxonomy = "all";
+        elements.browseTaxonomy.value = "all";
+      }
       resetBrowse();
     });
   }
@@ -346,6 +476,13 @@ function initBrowse() {
   elements.browseButton.addEventListener("click", () => {
     showView("browse");
     resetBrowse();
+    window.requestAnimationFrame(() => elements.browseSearch.focus({ preventScroll: true }));
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "/" && !elements.browse.hidden && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)) {
+      event.preventDefault();
+      elements.browseSearch.focus();
+    }
   });
 }
 

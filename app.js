@@ -38,7 +38,9 @@ const elements = {
   sessionTimer: $("#session-timer"), quizStreak: $("#quiz-streak"),
   streakDisplay: $("#streak-display"), streakCount: $("#streak-count"),
   homeButton: $("#home-button"), browseButton: $("#browse-button"), statsButton: $("#stats-button"),
-  browseBack: $("#browse-back"), browseSearch: $("#browse-search"), browseGrid: $("#browse-grid"), browseMore: $("#browse-more"),
+  browseBack: $("#browse-back"), browseSearch: $("#browse-search"), browseSearchClear: $("#browse-search-clear"),
+  browseTaxonomy: $("#browse-taxonomy"), browseSort: $("#browse-sort"), browseLayout: $("#browse-layout"),
+  browseCount: $("#browse-count"), browseReset: $("#browse-reset"), browseGrid: $("#browse-grid"), browseMore: $("#browse-more"),
   statsBack: $("#stats-back"), statTotal: $("#stat-total"), statMastered: $("#stat-mastered"),
   statDue: $("#stat-due"), statAccuracy: $("#stat-accuracy"), statStreak: $("#stat-streak"),
   weakestList: $("#weakest-list"), statsTbody: $("#stats-tbody"),
@@ -1084,7 +1086,7 @@ function exportProgress() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `pflichtarten-lernstand-${todayStr()}.json`;
+  a.download = `naturquiz-lernstand-${todayStr()}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }

@@ -1,4 +1,4 @@
-const VERSION = "pflichtarten-v27";
+const VERSION = "naturquiz-v1";
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE = `${VERSION}-data`;
 const PHOTO_CACHE = `${VERSION}-photos`;
@@ -6,16 +6,18 @@ const BASE = new URL("./", self.location);
 const shellFiles = [
   "./",
   "./index.html",
-  "./styles.css?v=24",
-  "./species.js?v=4",
-  "./taxonomy.js?v=2",
+  "./styles.css?v=27",
+  "./species.js?v=6",
+  "./taxonomy.js?v=3",
   "./features.js?v=2",
-  "./features-extra.js?v=1",
-  "./app.js?v=21",
+  "./features-extra.js?v=2",
+  "./indicator-values.js?v=2",
+  "./app.js?v=22",
   "./audio.js?v=9",
   "./spectrogram-worker.js?v=3",
-  "./extras.js?v=7",
-  "./manifest.webmanifest?v=1",
+  "./extras.js?v=9",
+  "./profile.js?v=2",
+  "./manifest.webmanifest?v=2",
   "./icons/icon.svg",
   "./icons/icon-180.png",
   "./icons/icon-192.png",
@@ -29,7 +31,9 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key.startsWith("pflichtarten-") && !key.startsWith(VERSION)).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key =>
+        (key.startsWith("pflichtarten-") || key.startsWith("naturquiz-")) && !key.startsWith(VERSION)
+      ).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
