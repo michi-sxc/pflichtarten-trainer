@@ -127,9 +127,32 @@ const TAXON_FILTERS = {
   ])
 };
 
-const TAXONOMY_BY_ID = Object.fromEntries(Object.values(TAXON_FILTERS).flat().flatMap(taxon =>
-  taxon.ids.map(id => [`${taxon.group}-${id}`, taxon])
+const TAXONOMY_BY_NAME = new Map(Object.values(TAXON_FILTERS).flat().map(taxon =>
+  [`${taxon.group}:${taxon.latin.toLowerCase()}`, taxon]
 ));
+
+for (const item of SPECIES) {
+  if (!item.taxonomy) continue;
+  const nameKey = `${item.taxonomy.group}:${item.taxonomy.latin.toLowerCase()}`;
+  let taxon = TAXONOMY_BY_NAME.get(nameKey);
+  if (!taxon) {
+    taxon = { ...item.taxonomy, ids: [] };
+    TAXON_FILTERS[taxon.group].push(taxon);
+    TAXONOMY_BY_NAME.set(nameKey, taxon);
+  }
+  item.taxonomy = taxon;
+}
+
+for (const group of Object.values(TAXON_FILTERS)) {
+  group.sort((a, b) => a.german.localeCompare(b.german, "de"));
+}
+
+const TAXONOMY_BY_ID = Object.assign(
+  Object.fromEntries(Object.values(TAXON_FILTERS).flat().flatMap(taxon =>
+    taxon.ids.map(id => [`${taxon.group}-${id}`, taxon])
+  )),
+  Object.fromEntries(SPECIES.filter(item => item.taxonomy).map(item => [item.id, item.taxonomy]))
+);
 
 const BIRD_ORDER_KEYS = new Set([
   "podicipediformes", "pelecaniformes", "ciconiiformes", "anseriformes", "accipitriformes",
@@ -138,8 +161,19 @@ const BIRD_ORDER_KEYS = new Set([
   "caprimulgiformes", "bucerotiformes"
 ]);
 
+const INSECT_ORDER_KEYS = new Set([
+  "lepidoptera", "hymenoptera", "coleoptera", "odonata", "ensifera", "caelifera",
+  "dermaptera", "heteroptera", "auchenorrhyncha"
+]);
+
 function isBirdSpecies(item) {
-  return item?.kind === "species" && item.group === "animal" && BIRD_ORDER_KEYS.has(TAXONOMY_BY_ID[item.id]?.key);
+  return item?.kind === "species" && item.group === "animal" &&
+    (item.bird === true || BIRD_ORDER_KEYS.has(TAXONOMY_BY_ID[item.id]?.key));
+}
+
+function isInsectSpecies(item) {
+  return item?.kind === "species" && item.group === "animal" &&
+    (item.insect === true || INSECT_ORDER_KEYS.has(TAXONOMY_BY_ID[item.id]?.key));
 }
 
 // these need structure shots, not just a pretty overview

@@ -58,7 +58,9 @@ function browseFiltered() {
   const terms = [...new Set(normalizeBrowseSearch(browseSearch).split(" ").filter(Boolean))];
   const items = SPECIES.filter(item => {
     if (browseFilter === "plant" && (item.group !== "plant" || item.kind !== "species")) return false;
-    if (browseFilter === "animal" && (item.group !== "animal" || item.kind !== "species")) return false;
+    if (browseFilter === "bird" && !isBirdSpecies(item)) return false;
+    if (browseFilter === "insect" && !isInsectSpecies(item)) return false;
+    if (browseFilter === "animal" && (item.group !== "animal" || item.kind !== "species" || isBirdSpecies(item) || isInsectSpecies(item))) return false;
     if (browseFilter === "taxon" && item.kind !== "taxon") return false;
     if (browseFilter === "marked" && !getStat(item).marked) return false;
     if (browseTaxonomy !== "all" && TAXONOMY_BY_ID[item.id]?.key !== browseTaxonomy) return false;
@@ -81,7 +83,9 @@ function browseTypeCounts() {
   return {
     all: SPECIES.length,
     plant: SPECIES.filter(item => item.group === "plant" && item.kind === "species").length,
-    animal: SPECIES.filter(item => item.group === "animal" && item.kind === "species").length,
+    bird: SPECIES.filter(isBirdSpecies).length,
+    insect: SPECIES.filter(isInsectSpecies).length,
+    animal: SPECIES.filter(item => item.group === "animal" && item.kind === "species" && !isBirdSpecies(item) && !isInsectSpecies(item)).length,
     taxon: SPECIES.filter(item => item.kind === "taxon").length,
     marked: SPECIES.filter(item => getStat(item).marked).length
   };
@@ -131,7 +135,7 @@ function renderBrowsePage() {
 
     const body = document.createElement("div");
     body.className = "browse-card-body";
-    body.innerHTML = `<strong>${escapeHtml(item.german)}</strong><em>${escapeHtml(item.latin)}</em>`;
+    body.innerHTML = `<strong>${escapeHtml(item.german)}</strong>${item.scientificOnly ? "<em>kein etablierter deutscher Name</em>" : `<em>${escapeHtml(item.latin)}</em>`}`;
 
     const taxonomy = TAXONOMY_BY_ID[item.id];
     if (taxonomy) {
@@ -146,6 +150,16 @@ function renderBrowsePage() {
       const p = document.createElement("p");
       p.textContent = feat;
       body.appendChild(p);
+    }
+
+    if (item.descriptionSource) {
+      const source = document.createElement("a");
+      source.className = "browse-card-source";
+      source.href = item.descriptionSource;
+      source.target = "_blank";
+      source.rel = "noreferrer";
+      source.textContent = `${item.descriptionSourceName} · ${item.descriptionLicense}`;
+      body.appendChild(source);
     }
 
     const level = document.createElement("span");
@@ -229,7 +243,7 @@ function pumpBrowseImages() {
 }
 
 async function loadBrowseCardImage(card) {
-  const item = SPECIES.find(species => species.id === card.dataset.id);
+  const item = SPECIES_BY_ID.get(card.dataset.id);
   if (!item || !card.isConnected) return;
   card.dataset.imgLoaded = "1";
   const generation = Number(card.dataset.generation);
@@ -465,7 +479,7 @@ function initBrowse() {
       browseFilter = btn.dataset.filter;
       const selectedTaxonomy = Object.values(TAXON_FILTERS).flat().find(taxon => taxon.key === browseTaxonomy);
       if (selectedTaxonomy && ((browseFilter === "plant" && selectedTaxonomy.group !== "plant") ||
-          (browseFilter === "animal" && selectedTaxonomy.group !== "animal") || browseFilter === "taxon")) {
+          (["animal", "bird", "insect"].includes(browseFilter) && selectedTaxonomy.group !== "animal") || browseFilter === "taxon")) {
         browseTaxonomy = "all";
         elements.browseTaxonomy.value = "all";
       }

@@ -705,5 +705,9 @@ const makeTaxa = rows => rows.map(([latin, german, rank, cluster, latinAliases =
 const SPECIES = [
   ...makeSpecies([...PLANTS, ...EXTRA_PLANTS], "plant"),
   ...makeSpecies([...ANIMALS, ...EXTRA_ANIMALS], "animal"),
+  ...(typeof GENERATED_SPECIES === "undefined" ? [] : GENERATED_SPECIES),
   ...makeTaxa(GROUP_TAXA)
 ];
+
+// hot path with the large generated catalog
+const SPECIES_BY_ID = new Map(SPECIES.map(item => [item.id, item]));

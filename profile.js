@@ -35,6 +35,8 @@ let profileItem = null;
 let profileData = {};
 let profileTab = "overview";
 let profileToken = 0;
+let profileMapRegion = "de";
+let profileMapZoom = 6;
 
 function loadProfileCache() {
   try { return new Map(JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) || "[]")); }
@@ -157,14 +159,19 @@ async function fetchGbifProfile(item) {
       const expected = profileTaxonStem(name);
       if (!match.usageKey || match.matchType !== "EXACT" || match.confidence < 90 ||
           (item.kind === "species" && profileTaxonStem(match.canonicalName) !== expected)) continue;
-      let occurrenceCount = null;
-      try {
+      const occurrenceCount = async country => {
         const occurrenceParams = new URLSearchParams({
           taxon_key: String(match.usageKey), has_coordinate: "true", limit: "0"
         });
-        occurrenceCount = (await profileJson(`https://api.gbif.org/v1/occurrence/search?${occurrenceParams}`)).count;
-      } catch { /* taxonomy is still useful */ }
-      return { ...match, occurrenceCount };
+        if (country) occurrenceParams.set("country", country);
+        return (await profileJson(`https://api.gbif.org/v1/occurrence/search?${occurrenceParams}`)).count;
+      };
+      const [globalResult, germanyResult] = await Promise.allSettled([occurrenceCount(), occurrenceCount("DE")]);
+      return {
+        ...match,
+        occurrenceCount: globalResult.status === "fulfilled" ? globalResult.value : null,
+        occurrenceCountDE: germanyResult.status === "fulfilled" ? germanyResult.value : null
+      };
     } catch { /* try alias */ }
   }
   throw new Error("Kein eindeutiger GBIF-Treffer");
@@ -251,6 +258,8 @@ function openSpeciesProfile(item) {
   profileItem = item;
   profileData = {};
   profileTab = "overview";
+  profileMapRegion = "de";
+  profileMapZoom = 6;
   const token = ++profileToken;
   profileElements.kicker.textContent = item.kind === "species"
     ? (item.group === "plant" ? "Pflanzenportrait" : "Tierportrait")
@@ -304,9 +313,12 @@ function profileSection(title, content, note = "") {
 
 function renderProfileOverview(item, data) {
   const wiki = data.wiki;
+  const embedded = item.description && item.descriptionSource
+    ? `<p class="profile-summary">${escapeHtml(item.description)}</p><p class="profile-attribution">${escapeHtml(item.descriptionSourceName)} · ${escapeHtml(item.descriptionLicense)} · <a href="${escapeHtml(item.descriptionSource)}" target="_blank" rel="noreferrer">Quelle öffnen</a></p>`
+    : "";
   const summary = wiki
     ? `<p class="profile-summary">${escapeHtml(wiki.extract)}</p><p class="profile-attribution">Wikipedia-Mitwirkende · CC BY-SA · <a href="${escapeHtml(wiki.url)}" target="_blank" rel="noreferrer">Artikel öffnen</a></p>`
-    : `<p class="profile-empty">Noch keine Online-Kurzbeschreibung geladen. Die lokalen Bestimmungsmerkmale stehen bereits zur Verfügung.</p>`;
+    : embedded || `<p class="profile-empty">Noch keine Online-Kurzbeschreibung geladen. Die lokalen Bestimmungsmerkmale stehen bereits zur Verfügung.</p>`;
   const image = data.inaturalist?.thumbnail
     ? `<figure class="profile-lead-figure"><img class="profile-lead-image" src="${escapeHtml(browsePhotoUrl(data.inaturalist.thumbnail))}" alt="${escapeHtml(item.german)}" loading="lazy" decoding="async"><figcaption>${escapeHtml(data.inaturalist.photoCredit)} · <a href="${escapeHtml(data.inaturalist.url)}" target="_blank" rel="noreferrer">iNaturalist</a></figcaption></figure>`
     : "";
@@ -415,18 +427,57 @@ function renderProfileInteractions(item, data) {
     "GloBI aggregiert publizierte und beobachtete Interaktionen. Die Liste ist weder vollständig noch automatisch ein Beleg für lokale Beziehungen.");
 }
 
+const PROFILE_MAP_REGIONS = {
+  de: { label: "Deutschland", lon: 10.4, lat: 51.1, zoom: 6 },
+  eu: { label: "Europa", lon: 12, lat: 53, zoom: 4 },
+  world: { label: "Welt", lon: 0, lat: 10, zoom: 1 }
+};
+
+function profileMapTilePosition(lon, lat, zoom) {
+  const size = 2 ** zoom;
+  const latitude = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180;
+  return {
+    x: (lon + 180) / 360 * size,
+    y: (1 - Math.asinh(Math.tan(latitude)) / Math.PI) / 2 * size,
+    size
+  };
+}
+
+function profileMapTiles(gbif, region, zoom) {
+  const columns = region === "world" && zoom === 1 ? 2 : 3;
+  const rows = region === "world" && zoom === 1 ? 1 : 2;
+  const center = PROFILE_MAP_REGIONS[region];
+  const point = profileMapTilePosition(center.lon, center.lat, zoom);
+  const startX = Math.floor(point.x - columns / 2);
+  const startY = Math.max(0, Math.min(point.size - rows, Math.floor(point.y - rows / 2)));
+  const cells = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const x = ((startX + column) % point.size + point.size) % point.size;
+      const y = startY + row;
+      const base = `https://tile.gbif.org/3857/omt/${zoom}/${x}/${y}@1x.png?style=gbif-light`;
+      const layer = `https://api.gbif.org/v2/map/occurrence/density/${zoom}/${x}/${y}@1x.png?srs=EPSG:3857&taxonKey=${gbif.usageKey}&bin=hex&hexPerTile=57&style=green-noborder.poly`;
+      cells.push(`<div><img src="${base}" alt="" loading="lazy"><img src="${layer}" alt="" loading="lazy"></div>`);
+    }
+  }
+  return { cells: cells.join(""), columns, rows };
+}
+
 function renderGbifMap(gbif, name) {
   if (!gbif?.usageKey) return `<p class="profile-empty">Keine Karte ohne eindeutigen GBIF-Taxonschlüssel.</p>`;
-  const tiles = [0, 1].map(x => {
-    const base = `https://tile.gbif.org/4326/omt/0/${x}/0@1x.png?style=gbif-light`;
-    const layer = `https://api.gbif.org/v2/map/occurrence/density/0/${x}/0@1x.png?srs=EPSG:4326&taxonKey=${gbif.usageKey}&bin=hex&hexPerTile=117&style=green-noborder.poly`;
-    return `<div><img src="${base}" alt="" loading="lazy"><img src="${layer}" alt="" loading="lazy"></div>`;
-  }).join("");
+  const map = profileMapTiles(gbif, profileMapRegion, profileMapZoom);
   const count = Number.isFinite(gbif.occurrenceCount)
     ? `${gbif.occurrenceCount.toLocaleString("de-DE")} georeferenzierte GBIF-Nachweise`
     : "GBIF-Nachweise";
-  return `<div class="profile-map" role="img" aria-label="GBIF-Nachweiskarte für ${escapeHtml(name)}">${tiles}</div>` +
-    `<div class="profile-map-meta"><span>${escapeHtml(count)}</span><a href="https://www.gbif.org/species/${gbif.usageKey}" target="_blank" rel="noreferrer">Datensatz öffnen</a></div>`;
+  const germany = Number.isFinite(gbif.occurrenceCountDE)
+    ? ` · ${gbif.occurrenceCountDE.toLocaleString("de-DE")} aus Deutschland`
+    : "";
+  const regions = Object.entries(PROFILE_MAP_REGIONS).map(([key, value]) =>
+    `<button type="button" data-map-region="${key}" class="${key === profileMapRegion ? "active" : ""}">${value.label}</button>`
+  ).join("");
+  return `<div class="profile-map-toolbar"><div>${regions}</div><div><button type="button" data-map-zoom="out" aria-label="Herauszoomen">−</button><span>Zoom ${profileMapZoom}</span><button type="button" data-map-zoom="in" aria-label="Hineinzoomen">+</button></div></div>` +
+    `<div class="profile-map" style="--map-columns:${map.columns};--map-rows:${map.rows}" role="img" aria-label="GBIF-Nachweiskarte für ${escapeHtml(name)}, Ausschnitt ${PROFILE_MAP_REGIONS[profileMapRegion].label}">${map.cells}</div>` +
+    `<div class="profile-map-meta"><span>${escapeHtml(count + germany)}</span><span><a href="https://www.gbif.org/occurrence/map?taxon_key=${gbif.usageKey}" target="_blank" rel="noreferrer">Interaktive GBIF-Karte</a> · <a href="https://www.gbif.org/species/${gbif.usageKey}" target="_blank" rel="noreferrer">Taxon</a></span></div>`;
 }
 
 function renderProfileDistribution(item, data) {
@@ -462,6 +513,18 @@ function renderProfileSources(item, data) {
 profileElements.close.addEventListener("click", () => profileElements.dialog.close());
 profileElements.dialog.addEventListener("click", event => {
   if (event.target === profileElements.dialog) profileElements.dialog.close();
+});
+profileElements.body.addEventListener("click", event => {
+  const regionButton = event.target.closest("[data-map-region]");
+  const zoomButton = event.target.closest("[data-map-zoom]");
+  if (regionButton) {
+    profileMapRegion = regionButton.dataset.mapRegion;
+    profileMapZoom = PROFILE_MAP_REGIONS[profileMapRegion].zoom;
+    renderSpeciesProfile();
+  } else if (zoomButton) {
+    profileMapZoom = Math.max(1, Math.min(8, profileMapZoom + (zoomButton.dataset.mapZoom === "in" ? 1 : -1)));
+    renderSpeciesProfile();
+  }
 });
 profileElements.current.addEventListener("click", () => openSpeciesProfile(state.queue[state.index]));
 window.openSpeciesProfile = openSpeciesProfile;

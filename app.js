@@ -457,13 +457,15 @@ function renderChoices(correct, response) {
     const distractors = shuffle(SPECIES.filter(item =>
       item.id !== correct.id &&
       item.kind === correct.kind &&
+      item.group === correct.group &&
       item.cluster === correct.cluster &&
+      (!state.voiceMode || isBirdSpecies(item)) &&
       (correct.kind !== "taxon" || item.rank === correct.rank)
     )).sort((a, b) => sameGenusScore(correct, b) - sameGenusScore(correct, a)).slice(0, 3);
     optionIds = shuffle([correct, ...distractors]).map(item => item.id);
     state.options[state.index] = optionIds;
   }
-  const options = optionIds.map(id => SPECIES.find(item => item.id === id)).filter(Boolean);
+  const options = optionIds.map(id => SPECIES_BY_ID.get(id)).filter(Boolean);
   elements.choiceAnswer.replaceChildren(...options.map(option => {
     const button = document.createElement("button");
     button.type = "button";
@@ -601,7 +603,7 @@ function showLearningNote(species) {
   elements.focusText.hidden = !focus;
   elements.featureText.textContent = FEATURES[species.id] || "Keine Merkmale hinterlegt.";
   const alternatives = state.mode === "choice"
-    ? (state.options[state.index] || []).map(id => SPECIES.find(item => item.id === id)).filter(item => item && item.id !== species.id)
+    ? (state.options[state.index] || []).map(id => SPECIES_BY_ID.get(id)).filter(item => item && item.id !== species.id)
     : [];
   elements.comparisonBlock.hidden = alternatives.length === 0;
   elements.comparisonList.replaceChildren(...alternatives.map(item => {
@@ -748,6 +750,7 @@ function taxonMatchesSpecies(taxon, species) {
 }
 
 function resolveTaxon(species) {
+  if (taxonMatchesSpecies(species.inaturalist, species)) return Promise.resolve(species.inaturalist);
   const cached = state.taxa.get(species.id);
   if (taxonMatchesSpecies(cached, species)) return Promise.resolve(cached);
   if (cached) state.taxa.delete(species.id);
