@@ -21,17 +21,17 @@
   <link rel="dns-prefetch" href="https://static.inaturalist.org">
   <link rel="dns-prefetch" href="https://commons.wikimedia.org">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=30">
+  <link rel="stylesheet" href="styles.css?v=31">
   <script defer src="catalog.js?v=2"></script>
   <script defer src="species.js?v=7"></script>
   <script defer src="taxonomy.js?v=4"></script>
   <script defer src="features.js?v=2"></script>
   <script defer src="features-extra.js?v=3"></script>
   <script defer src="indicator-values.js?v=2"></script>
-  <script defer src="app.js?v=23"></script>
+  <script defer src="app.js?v=24"></script>
   <script defer src="bird-audio.js?v=1"></script>
   <script defer src="audio.js?v=10"></script>
-  <script defer src="extras.js?v=11"></script>
+  <script defer src="extras.js?v=12"></script>
   <script defer src="profile.js?v=4"></script>
 </head>
 <body>
@@ -95,6 +95,18 @@
             </section>
           </div>
         </div>
+
+        <label class="select-label familiarity-select-label">
+          <span>Artenumfang</span>
+          <select id="familiarity-filter" name="familiarity">
+            <option value="1">Stufe 1 · Kernliste</option>
+            <option value="2" selected>Stufe 2 · Geläufig</option>
+            <option value="3">Stufe 3 · Häufig beobachtet</option>
+            <option value="4">Stufe 4 · Erweitert</option>
+            <option value="5">Stufe 5 · Alle Arten</option>
+          </select>
+          <small>Kernliste plus bestätigte Fotobeobachtungen aus Deutschland. Das ist ein Maß für Sichtbarkeit, nicht für Gefährdung.</small>
+        </label>
 
         <div class="form-row">
           <label class="check-label marked-only">
@@ -252,7 +264,7 @@
               <p id="focus-text" class="learning-focus" hidden></p>
               <p id="feature-text"></p>
               <div id="comparison-block" hidden>
-                <h3>Unterscheidung in dieser Frage</h3>
+                <h3>Antwortoptionen im Vergleich</h3>
                 <ul id="comparison-list"></ul>
               </div>
             </section>
@@ -310,6 +322,16 @@
         <label class="browse-control">
           <span>Familie / Ordnung</span>
           <select id="browse-taxonomy"><option value="all">Alle</option></select>
+        </label>
+        <label class="browse-control">
+          <span>Artenumfang</span>
+          <select id="browse-familiarity">
+            <option value="1">Stufe 1 · Kernliste</option>
+            <option value="2">Stufe 2 · Geläufig</option>
+            <option value="3">Stufe 3 · Häufig beobachtet</option>
+            <option value="4">Stufe 4 · Erweitert</option>
+            <option value="5" selected>Stufe 5 · Alle Arten</option>
+          </select>
         </label>
         <label class="browse-control">
           <span>Sortierung</span>

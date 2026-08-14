@@ -26,6 +26,7 @@ Die Oberfläche, Artliste, Merkmale und bereits verwendete Fotos funktionieren o
 - Vogelstimmen-Modus mit zufälligen Gesängen, Rufen und Jungvogelrufen sowie Fotoauflösung
 - lokale Notizen und Markierungen pro Art bzw. Tiergruppe mit eigenem Quizfilter
 - frei wählbare Pflanzenfamilien und Tierordnungen
+- fünf abgestufte Artenumfänge von der Kernliste bis zum Gesamtkatalog, im Quiz standardmäßig auf geläufige Arten begrenzt
 - wechselnde Fundfotos über exakt aufgelöste iNaturalist-Taxon-IDs
 - validierter Taxon-Cache mit passenden Bildtaxa für veraltete Heftnamen
 - automatische Ersatzfotos in Quiz und Artenliste bei defekten oder kurzzeitig unerreichbaren Bilddateien
@@ -40,7 +41,7 @@ Die Oberfläche, Artliste, Merkmale und bereits verwendete Fotos funktionieren o
 - Hinweise, Fehlerwiederholung und lokal gespeicherter Lernstand
 - Rücknavigation zur vorherigen Frage mit unverändertem Foto
 - Erkennungsmerkmale, Merkmalsfokus und Vergleichshinweise erst nach jeder Antwort
-- gewichtete Wiederholung unsicherer Arten
+- gewichtete Wiederholung unsicherer Arten und entzerrte Reihenfolge sehr ähnlicher Arten derselben Gattung
 - Endloslauf mit seltenen, zufälligen Wiederholungen und garantierter Artenabdeckung
 - Sitzungsstatistik mit Trefferquote, Fragenzahl, Wiederholungen und Abdeckung
 - responsive Feldheft-Gestaltung mit Baskerville Old Face und JetBrains Mono Light
@@ -75,6 +76,8 @@ Berücksichtigt werden aktive Art-Taxa mit Forschungsqualitäts-Fotobeobachtunge
 Die Zuordnung akzeptiert nur exakte wissenschaftliche Namen. Treffer, in denen der gesuchte Name lediglich als ähnliche Art erwähnt wird, werden verworfen. So wird beispielsweise `Acilius canaliculatus` nicht fälschlich mit dem deutschen Namen des ähnlichen `Acilius sulcatus` versehen.
 
 Der Import ist eine beobachtungsbasierte, nach Häufigkeit sortierte Lernliste und keine amtliche oder vollständige Deutschland-Checkliste. Seltene Arten, Irrgäste, eingeschleppte Arten und trotz Forschungsqualität fehlerhafte Bestimmungen können enthalten sein. Für eine kuratierte regionale Flora oder Fauna sollte die generierte Liste deshalb zusätzlich gegen Fachchecklisten geprüft werden.
+
+Der Filter `Artenumfang` kombiniert die manuell kuratierte Kernliste mit Mindestzahlen bestätigter iNaturalist-Fotobeobachtungen aus Deutschland. Die Stufen `Geläufig`, `Häufig beobachtet` und `Erweitert` vergrößern den Lernpool schrittweise; `Alle Arten` zeigt den Gesamtkatalog. Die Beobachtungszahl dient nur als praktikables Maß für Sichtbarkeit und Dokumentationsdichte. Sie ist weder eine Populationsschätzung noch eine Aussage zu Gefährdung oder Schutzstatus.
 
 FloraWeb stellt die umfangreichen Steckbrieffelder derzeit nicht vollständig über eine offene Profil-API bereit. Die IUCN-API benötigt einen geschützten Zugangsschlüssel, der nicht in einer statischen PWA veröffentlicht werden darf. Auch viele Spezialseiten erlauben kein pauschales Kopieren ihrer Texte. Deshalb werden nur offen lizenzierte oder strukturierte Daten automatisiert eingebettet; weitere Portale bleiben nachvollziehbare Fachlinks.
 

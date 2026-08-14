@@ -7,6 +7,13 @@ import json
 from pathlib import Path
 
 
+FAMILIARITY_THRESHOLDS = {
+    "plant": (1000, 250, 50),
+    "bird": (250, 50, 10),
+    "insect": (1000, 250, 75),
+}
+
+
 def generated_json(path: Path, prefix: str, line: int) -> dict | list:
     source = path.read_text(encoding="utf-8").splitlines()[line]
     if not source.startswith(prefix) or not source.endswith(");"):
@@ -28,6 +35,16 @@ def audit_catalog(root: Path) -> dict:
     sample = next(item for item in items if item["latin"] == "Acantholyda posticalis")
     assert sample["german"] == "Große Kiefern-Gespinstblattwespe", sample["german"]
     assert sample["metadataStatus"] == "article", sample["metadataStatus"]
+    tier_counts = {tier: 0 for tier in range(2, 6)}
+    for item in items:
+        group = "plant" if item["group"] == "plant" else "bird" if item.get("bird") else "insect"
+        familiar, observed, extended = FAMILIARITY_THRESHOLDS[group]
+        count = item["observationsDE"]
+        tier = 2 if count >= familiar else 3 if count >= observed else 4 if count >= extended else 5
+        for maximum in range(tier, 6):
+            tier_counts[maximum] += 1
+    assert 600 <= tier_counts[2] <= 800, tier_counts
+    assert tier_counts[2] < tier_counts[3] < tier_counts[4] < tier_counts[5] == len(items), tier_counts
     return {
         "species": len(items),
         "germanNames": sum(not item["scientificOnly"] for item in items),
@@ -37,6 +54,7 @@ def audit_catalog(root: Path) -> dict:
         "plants": sum(item["group"] == "plant" for item in items),
         "birds": sum(item.get("bird", False) for item in items),
         "insects": sum(item.get("insect", False) for item in items),
+        "familiarityTiersGenerated": tier_counts,
     }
 
 
