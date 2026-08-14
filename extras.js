@@ -6,6 +6,7 @@ let browseOffset = 0;
 let browseFilter = "all";
 let browseSearch = "";
 let browseTaxonomy = "all";
+let browseFamiliarity = "5";
 let browseSort = "name";
 let browseLayout = "grid";
 let browseResults = [];
@@ -57,6 +58,7 @@ function matchesBrowseSearch(item, terms) {
 function browseFiltered() {
   const terms = [...new Set(normalizeBrowseSearch(browseSearch).split(" ").filter(Boolean))];
   const items = SPECIES.filter(item => {
+    if (!matchesFamiliarity(item, browseFamiliarity)) return false;
     if (browseFilter === "plant" && (item.group !== "plant" || item.kind !== "species")) return false;
     if (browseFilter === "bird" && !isBirdSpecies(item)) return false;
     if (browseFilter === "insect" && !isInsectSpecies(item)) return false;
@@ -80,14 +82,15 @@ function browseFiltered() {
 }
 
 function browseTypeCounts() {
+  const available = SPECIES.filter(item => matchesFamiliarity(item, browseFamiliarity));
   return {
-    all: SPECIES.length,
-    plant: SPECIES.filter(item => item.group === "plant" && item.kind === "species").length,
-    bird: SPECIES.filter(isBirdSpecies).length,
-    insect: SPECIES.filter(isInsectSpecies).length,
-    animal: SPECIES.filter(item => item.group === "animal" && item.kind === "species" && !isBirdSpecies(item) && !isInsectSpecies(item)).length,
-    taxon: SPECIES.filter(item => item.kind === "taxon").length,
-    marked: SPECIES.filter(item => getStat(item).marked).length
+    all: available.length,
+    plant: available.filter(item => item.group === "plant" && item.kind === "species").length,
+    bird: available.filter(isBirdSpecies).length,
+    insect: available.filter(isInsectSpecies).length,
+    animal: available.filter(item => item.group === "animal" && item.kind === "species" && !isBirdSpecies(item) && !isInsectSpecies(item)).length,
+    taxon: available.filter(item => item.kind === "taxon").length,
+    marked: available.filter(item => getStat(item).marked).length
   };
 }
 
@@ -96,7 +99,7 @@ function updateBrowseSummary() {
   elements.browseCount.textContent = browseResults.length
     ? `${shown} von ${browseResults.length} Einträgen angezeigt`
     : "0 Einträge";
-  elements.browseReset.hidden = !browseSearch && browseFilter === "all" && browseTaxonomy === "all";
+  elements.browseReset.hidden = !browseSearch && browseFilter === "all" && browseTaxonomy === "all" && browseFamiliarity === "5";
   elements.browseSearchClear.hidden = !elements.browseSearch.value;
   const counts = browseTypeCounts();
   for (const [filter, count] of Object.entries(counts)) {
@@ -145,7 +148,7 @@ function renderBrowsePage() {
       body.appendChild(classification);
     }
 
-    const feat = FEATURES[item.id];
+    const feat = FEATURES[item.id] || item.description;
     if (feat) {
       const p = document.createElement("p");
       p.textContent = feat;
@@ -427,8 +430,12 @@ function clearBrowseFilters() {
   browseSearch = "";
   browseFilter = "all";
   browseTaxonomy = "all";
+  browseFamiliarity = "5";
   elements.browseSearch.value = "";
   elements.browseTaxonomy.value = "all";
+  elements.browseFamiliarity.value = "5";
+  try { localStorage.setItem("naturquiz-browse-familiarity", "5"); }
+  catch { /* optional preference */ }
   for (const button of document.querySelectorAll(".browse-filter")) {
     button.classList.toggle("active", button.dataset.filter === "all");
   }
@@ -438,9 +445,16 @@ function clearBrowseFilters() {
 
 function initBrowse() {
   fillBrowseTaxonomy();
-  try { browseLayout = localStorage.getItem("naturquiz-browse-layout") === "list" ? "list" : "grid"; }
-  catch { browseLayout = "grid"; }
+  try {
+    browseLayout = localStorage.getItem("naturquiz-browse-layout") === "list" ? "list" : "grid";
+    const savedFamiliarity = localStorage.getItem("naturquiz-browse-familiarity");
+    browseFamiliarity = /^[1-5]$/.test(savedFamiliarity) ? savedFamiliarity : "5";
+  } catch {
+    browseLayout = "grid";
+    browseFamiliarity = "5";
+  }
   setBrowseLayout(browseLayout);
+  elements.browseFamiliarity.value = browseFamiliarity;
   elements.browseBack.addEventListener("click", () => showView("setup"));
   elements.browseSearch.addEventListener("input", () => {
     elements.browseSearchClear.hidden = !elements.browseSearch.value;
@@ -458,6 +472,12 @@ function initBrowse() {
   });
   elements.browseTaxonomy.addEventListener("change", () => {
     browseTaxonomy = elements.browseTaxonomy.value;
+    resetBrowse();
+  });
+  elements.browseFamiliarity.addEventListener("change", () => {
+    browseFamiliarity = elements.browseFamiliarity.value;
+    try { localStorage.setItem("naturquiz-browse-familiarity", browseFamiliarity); }
+    catch { /* optional preference */ }
     resetBrowse();
   });
   elements.browseSort.addEventListener("change", () => {

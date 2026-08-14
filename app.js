@@ -34,12 +34,14 @@ const elements = {
   plantTaxonomyList: $("#plant-taxonomy-list"), animalTaxonomyList: $("#animal-taxonomy-list"),
   markedOnly: $("#marked-only"), markedFilterCount: $("#marked-filter-count"), startButton: $("#start-button"),
   markCurrent: $("#mark-current"), noteToggle: $("#note-toggle"), noteEditor: $("#note-editor"), speciesNote: $("#species-note"),
-  levelFilter: $("#level-filter"), inputFieldsLabel: $("#input-fields-label"), inputFields: $("#input-fields"),
+  familiarityFilter: $("#familiarity-filter"), levelFilter: $("#level-filter"),
+  inputFieldsLabel: $("#input-fields-label"), inputFields: $("#input-fields"),
   sessionTimer: $("#session-timer"), quizStreak: $("#quiz-streak"),
   streakDisplay: $("#streak-display"), streakCount: $("#streak-count"),
   homeButton: $("#home-button"), browseButton: $("#browse-button"), statsButton: $("#stats-button"),
   browseBack: $("#browse-back"), browseSearch: $("#browse-search"), browseSearchClear: $("#browse-search-clear"),
-  browseTaxonomy: $("#browse-taxonomy"), browseSort: $("#browse-sort"), browseLayout: $("#browse-layout"),
+  browseTaxonomy: $("#browse-taxonomy"), browseFamiliarity: $("#browse-familiarity"),
+  browseSort: $("#browse-sort"), browseLayout: $("#browse-layout"),
   browseCount: $("#browse-count"), browseReset: $("#browse-reset"), browseGrid: $("#browse-grid"), browseMore: $("#browse-more"),
   statsBack: $("#stats-back"), statTotal: $("#stat-total"), statMastered: $("#stat-mastered"),
   statDue: $("#stat-due"), statAccuracy: $("#stat-accuracy"), statStreak: $("#stat-streak"),
@@ -54,6 +56,7 @@ const STORAGE_KEY = "pflichtarten-trainer-v1";
 const TAXON_CACHE_KEY = "pflichtarten-taxa-v2";
 const STREAK_KEY = "pflichtarten-streak-v1";
 const THEME_KEY = "pflichtarten-theme";
+const FAMILIARITY_KEY = "naturquiz-familiarity-v1";
 const TAXON_CACHE_MAX = 500;
 let installPrompt;
 let noteSaveTimer;
@@ -66,6 +69,9 @@ const taxonRequests = new Map();
 const API_MIN_GAP = 350; // ms between iNaturalist API calls
 const ENDLESS_REPEAT_CHANCE = .08;
 const ENDLESS_RECENT_MAX = 4;
+const FAMILIARITY_THRESHOLDS = {
+  plant: [1000, 250, 50], bird: [250, 50, 10], insect: [1000, 250, 75], animal: [250, 50, 10]
+};
 const state = {
   stats: loadStats(), queue: [], index: 0, score: 0, mode: "choice", scope: "all",
   smart: true, answered: false, hintUsed: false, roundMistakes: [], imageToken: 0,
@@ -74,7 +80,7 @@ const state = {
   inputFields: "both", streak: loadStreak(), correctStreak: 0, voiceMode: false,
   sounds: [], soundPrefetches: new Map(), recentSounds: new Map(), audioToken: 0,
   endless: false, endlessSource: [], endlessDeck: [], endlessCycleSeen: new Set(), endlessCycleRepeatCount: 0,
-  sessionCoverage: new Set(), sessionPoolSize: 0
+  sessionCoverage: new Set(), sessionPoolSize: 0, optionPoolIds: new Set()
 };
 
 function loadStats() {
@@ -167,13 +173,27 @@ function levelFilterFn(item) {
   return true;
 }
 
+function familiarityTier(item) {
+  if (!Number.isFinite(item.observationsDE)) return 1;
+  const group = item.group === "plant" ? "plant" : item.bird ? "bird" : item.insect ? "insect" : "animal";
+  const [familiar, observed, extended] = FAMILIARITY_THRESHOLDS[group];
+  if (item.observationsDE >= familiar) return 2;
+  if (item.observationsDE >= observed) return 3;
+  if (item.observationsDE >= extended) return 4;
+  return 5;
+}
+
+function matchesFamiliarity(item, maximumTier = elements.familiarityFilter?.value || "2") {
+  return familiarityTier(item) <= Number(maximumTier);
+}
+
 function scopedSpecies(scope = currentScope(), markedOnly = elements.markedOnly.checked) {
   const inScope = item => scope === "all" ||
     (scope === "taxon" ? item.kind === "taxon" :
       scope === "birdsong" ? isBirdSpecies(item) : item.group === scope && item.kind === "species");
   return SPECIES.filter(item => inScope(item) &&
     (item.kind === "taxon" || state.selectedTaxa.has(TAXONOMY_BY_ID[item.id]?.key)) &&
-    (!markedOnly || getStat(item).marked) && levelFilterFn(item));
+    matchesFamiliarity(item) && (!markedOnly || getStat(item).marked) && levelFilterFn(item));
 }
 
 function renderTaxonomyFilters() {
@@ -265,23 +285,37 @@ function shuffle(items) {
 }
 
 function weightedSample(items, count) {
-  const pool = [...items];
-  const picked = [];
-  while (picked.length < count && pool.length) {
-    const weights = pool.map(item => {
-      const stat = getStat(item);
-      return 1 + stat.wrong * 1.5 + (stat.mistake ? 6 : 0) + Math.max(0, 3 - stat.level) * 1.5;
-    });
-    let roll = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
-    let index = 0;
-    while (index < weights.length - 1 && (roll -= weights[index]) > 0) index++;
-    picked.push(pool.splice(index, 1)[0]);
-  }
-  return picked;
+  return items.map(item => {
+    const stat = getStat(item);
+    const weight = 1 + stat.wrong * 1.5 + (stat.mistake ? 6 : 0) + Math.max(0, 3 - stat.level) * 1.5;
+    return { item, key: Math.log(Math.max(Math.random(), Number.EPSILON)) / weight };
+  }).sort((a, b) => b.key - a.key).slice(0, count).map(entry => entry.item);
 }
 
-function orderPool(pool) {
-  return state.smart ? weightedSample(pool, pool.length) : shuffle(pool);
+function spreadSimilarSpecies(items) {
+  const buckets = new Map();
+  for (const item of items) {
+    const genus = item.kind === "species" ? item.latin.split(/\s+/)[0] : item.id;
+    const key = `${item.group}:${genus}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(item);
+  }
+  let active = [...buckets.values()].sort((a, b) => b.length - a.length).map(items => ({ items, index: 0 }));
+  const spread = [];
+  while (active.length) {
+    const next = [];
+    for (const bucket of active) {
+      spread.push(bucket.items[bucket.index++]);
+      if (bucket.index < bucket.items.length) next.push(bucket);
+    }
+    active = next;
+  }
+  return spread;
+}
+
+function orderPool(pool, count = pool.length) {
+  const picked = state.smart ? weightedSample(pool, count) : shuffle(pool).slice(0, count);
+  return spreadSimilarSpecies(picked);
 }
 
 function startEndlessCycle() {
@@ -338,8 +372,10 @@ function startQuiz({ mistakesOnly = false, species = null } = {}) {
   state.mode = form.get("mode") || "choice";
   state.smart = form.get("smart") === "on";
   state.inputFields = form.get("inputFields") || "both";
-  const pool = species || scopedSpecies(state.scope).filter(item => !mistakesOnly || getStat(item).mistake);
+  const optionPool = scopedSpecies(state.scope);
+  const pool = species || optionPool.filter(item => !mistakesOnly || getStat(item).mistake);
   if (!pool.length) return;
+  state.optionPoolIds = new Set(optionPool.map(item => item.id));
   const countValue = form.get("count") || "20";
   state.endless = !mistakesOnly && !species && countValue === "endless";
   state.queue = [];
@@ -352,7 +388,7 @@ function startQuiz({ mistakesOnly = false, species = null } = {}) {
   if (state.endless) appendEndlessQuestion();
   else {
     const count = mistakesOnly || countValue === "all" ? pool.length : Math.min(Number(countValue), pool.length);
-    state.queue = state.smart ? weightedSample(pool, count) : shuffle(pool).slice(0, count);
+    state.queue = orderPool(pool, count);
   }
   state.index = 0;
   state.score = 0;
@@ -456,6 +492,7 @@ function renderChoices(correct, response) {
   if (!optionIds) {
     const distractors = shuffle(SPECIES.filter(item =>
       item.id !== correct.id &&
+      state.optionPoolIds.has(item.id) &&
       item.kind === correct.kind &&
       item.group === correct.group &&
       item.cluster === correct.cluster &&
@@ -598,17 +635,19 @@ function showFeedback(correct, species, focusNext = true) {
 function showLearningNote(species) {
   elements.learningNote.hidden = false;
   const focus = diagnosticFocus(species);
-  elements.featuresTitle.textContent = focus ? "Merkmalsfokus" : "Erkennungsmerkmale";
+  const hasFeatures = Boolean(FEATURES[species.id]);
+  const learningText = item => FEATURES[item.id] || item.description || "Noch keine Beschreibung hinterlegt.";
+  elements.featuresTitle.textContent = focus ? "Merkmalsfokus" : hasFeatures ? "Erkennungsmerkmale" : "Kurzbeschreibung";
   elements.focusText.textContent = focus;
   elements.focusText.hidden = !focus;
-  elements.featureText.textContent = FEATURES[species.id] || "Keine Merkmale hinterlegt.";
+  elements.featureText.textContent = learningText(species);
   const alternatives = state.mode === "choice"
     ? (state.options[state.index] || []).map(id => SPECIES_BY_ID.get(id)).filter(item => item && item.id !== species.id)
     : [];
   elements.comparisonBlock.hidden = alternatives.length === 0;
   elements.comparisonList.replaceChildren(...alternatives.map(item => {
     const row = document.createElement("li");
-    row.innerHTML = `<strong>${escapeHtml(item.german)}:</strong> ${escapeHtml(FEATURES[item.id])}`;
+    row.innerHTML = `<strong>${escapeHtml(item.german)}:</strong> ${escapeHtml(learningText(item))}`;
     return row;
   }));
 }
@@ -1124,6 +1163,17 @@ function initTheme() {
   }
 }
 
+function initFamiliarity() {
+  try {
+    const saved = localStorage.getItem(FAMILIARITY_KEY);
+    if (/^[1-5]$/.test(saved)) elements.familiarityFilter.value = saved;
+  } catch { /* optional preference */ }
+  elements.familiarityFilter.addEventListener("change", () => {
+    try { localStorage.setItem(FAMILIARITY_KEY, elements.familiarityFilter.value); }
+    catch { /* optional preference */ }
+  });
+}
+
 elements.setupForm.addEventListener("submit", event => { event.preventDefault(); startQuiz(); });
 elements.inputAnswer.addEventListener("submit", gradeInput);
 elements.hintButton.addEventListener("click", revealHint);
@@ -1225,4 +1275,5 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 
 renderTaxonomyFilters();
 initTheme();
+initFamiliarity();
 updateHeader();
