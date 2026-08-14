@@ -1,4 +1,4 @@
-const VERSION = "naturquiz-v1";
+const VERSION = "naturquiz-v2";
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE = `${VERSION}-data`;
 const PHOTO_CACHE = `${VERSION}-photos`;
@@ -6,17 +6,18 @@ const BASE = new URL("./", self.location);
 const shellFiles = [
   "./",
   "./index.html",
-  "./styles.css?v=27",
-  "./species.js?v=6",
-  "./taxonomy.js?v=3",
+  "./styles.css?v=28",
+  "./catalog.js?v=1",
+  "./species.js?v=7",
+  "./taxonomy.js?v=4",
   "./features.js?v=2",
-  "./features-extra.js?v=2",
+  "./features-extra.js?v=3",
   "./indicator-values.js?v=2",
-  "./app.js?v=22",
+  "./app.js?v=23",
   "./audio.js?v=9",
   "./spectrogram-worker.js?v=3",
-  "./extras.js?v=9",
-  "./profile.js?v=2",
+  "./extras.js?v=10",
+  "./profile.js?v=3",
   "./manifest.webmanifest?v=2",
   "./icons/icon.svg",
   "./icons/icon-180.png",

@@ -43,9 +43,9 @@ Die Oberfläche, Artliste, Merkmale und bereits verwendete Fotos funktionieren o
 - Endloslauf mit seltenen, zufälligen Wiederholungen und garantierter Artenabdeckung
 - Sitzungsstatistik mit Trefferquote, Fragenzahl, Wiederholungen und Abdeckung
 - responsive Feldheft-Gestaltung mit Baskerville Old Face und JetBrains Mono Light
-- erweitertes Zusatzset: 46 weitere Pflanzen, 78 weitere Tierarten und 40 davon mit Vogelstimmenmodus
-- jede neue Art sowie die bisher fehlenden Tierarten mit kurzen Bestimmungsmerkmalen und bei Vögeln Laut-Hinweisen
-- quellenbasierte Artportraits mit eigener Pflanzen- und Tierstruktur, ausführlicher GBIF-Taxonomie und Nachweiskarte
+- automatisierter Großkatalog mit insgesamt 8.232 Einträgen, darunter 3.261 zusätzlich importierte Pflanzen, 414 zusätzliche Vögel und 3.967 zusätzliche Insekten
+- jede importierte Art mit Kurzbeschreibung, deutscher Beobachtungszahl, Taxonomie, Fotoquelle und nachvollziehbarer Quellenkennzeichnung
+- quellenbasierte Artportraits mit eigener Pflanzen- und Tierstruktur, ausführlicher GBIF-Taxonomie und regional zoombarer Nachweiskarte für Deutschland, Europa und Welt
 - automatisch geladene Wikipedia-Kurzportraits sowie typisierte Beziehungen aus GloBI, jeweils mit Attribution und Fachlink
 - 8.908 offline verfügbare europäische Pflanzentaxa mit harmonisierten Licht-, Temperatur-, Feuchte-, Reaktions-, Nährstoff- und Salzzeigerwerten
 - Pflanzen-Fachlinks zu FloraWeb und InfoFlora sowie Tier-Fachlinks zur IUCN Red List und bei Vögeln zu xeno-canto
@@ -53,6 +53,19 @@ Die Oberfläche, Artliste, Merkmale und bereits verwendete Fotos funktionieren o
 Die ergänzten Pflanzenmerkmale wurden gegen die Artsteckbriefe von [FloraWeb/BfN](https://www.floraweb.de/) geprüft. Für Vogel-Lebensräume und Lautcharaktere dienten die [LBV-Artenporträts](https://www.lbv.de/ratgeber/naturwissen/artenportraits/) und der [LBV-Leitfaden zur Stimmerkennung](https://www.lbv.de/ratgeber/voegel-an-ihrer-stimme-erkennen/) als fachliche Referenz. Die Aufnahmen selbst werden weiterhin dynamisch von Wikimedia Commons und iNaturalist geladen.
 
 Die Artportraits trennen lokale Lernmerkmale von externen Daten. Taxonomie und Fundnachweise kommen über die offene [GBIF-API](https://techdocs.gbif.org/en/openapi/), Kurzbeschreibungen aus der deutschsprachigen Wikipedia unter CC BY-SA und dokumentierte biotische Beziehungen aus [GloBI](https://www.globalbioticinteractions.org/). Die europäischen Zeigerwerte stammen aus [Tichý et al. (2023), Version 2.0](https://doi.org/10.5281/zenodo.7427088) unter CC BY 4.0. Fundkarten zeigen publizierte Nachweise und sind nicht mit vollständigen Verbreitungsarealen gleichzusetzen.
+
+## Artenkatalog aktualisieren
+
+Der große Katalog wird nicht von Hand gepflegt, sondern mit `tools/build-species-catalog.py` aus paginierten iNaturalist-Artenzählungen für Deutschland erzeugt. Der Standardlauf verarbeitet bis zu 3.500 Pflanzen-, 600 Vogel- und 4.000 Insektenkandidaten und nutzt einen lokalen API-Cache:
+
+```powershell
+python tools/build-species-catalog.py
+python tools/build-species-catalog.py --plants 4500 --birds 600 --insects 6000
+```
+
+Berücksichtigt werden aktive Art-Taxa mit Forschungsqualitäts-Fotobeobachtungen aus Deutschland, ohne als gefangen oder kultiviert markierte Beobachtungen. Passende Einleitungstexte der deutschsprachigen Wikipedia werden unter CC BY-SA mit Artikelattribution eingebettet. Bei fehlendem Artikel oder API-Drosselung erzeugt das Skript eine klar als iNaturalist-basiert erkennbare Taxonomie- und Beobachtungsbeschreibung.
+
+Der Import ist eine beobachtungsbasierte, nach Häufigkeit sortierte Lernliste und keine amtliche oder vollständige Deutschland-Checkliste. Seltene Arten, Irrgäste, eingeschleppte Arten und trotz Forschungsqualität fehlerhafte Bestimmungen können enthalten sein. Für eine kuratierte regionale Flora oder Fauna sollte die generierte Liste deshalb zusätzlich gegen Fachchecklisten geprüft werden.
 
 FloraWeb stellt die umfangreichen Steckbrieffelder derzeit nicht vollständig über eine offene Profil-API bereit. Die IUCN-API benötigt einen geschützten Zugangsschlüssel, der nicht in einer statischen PWA veröffentlicht werden darf. Deshalb werden diese Portale als nachvollziehbare Fachlinks eingebunden, statt ihre Seiten automatisiert zu kopieren.
 

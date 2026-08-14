@@ -65,6 +65,10 @@ Object.assign(FEATURES, {
   "animal-50": "große graue Gans; heller Vorderflügel; orange/rosa Schnabel; Stammmutter Hausgans"
 });
 
+if (typeof GENERATED_SPECIES !== "undefined") {
+  for (const item of GENERATED_SPECIES) FEATURES[item.id] = item.description;
+}
+
 // field marks checked against FloraWeb/BfN and LBV species profiles
 Object.assign(FEATURES, {
   "animal-51": "graubrauner Kopf und Hals; dunkler Schnabel mit orangefarbenem Band; orange Beine; Wintergast auf Feldern",
