@@ -1,7 +1,7 @@
 {
-  "name": "Pflichtartenheft Quiz",
-  "short_name": "Pflichtarten",
-  "description": "Arten und Tiergruppen aus dem Freiberger Pflichtartenheft lernen.",
+  "name": "Naturquiz",
+  "short_name": "Naturquiz",
+  "description": "Pflanzen, Tiere, Tiergruppen und Vogelstimmen lernen.",
   "lang": "de",
   "id": "./",
   "start_url": "./",

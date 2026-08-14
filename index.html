@@ -9,9 +9,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Pflichtarten">
-  <title>Pflichtarten Trainer</title>
-  <link rel="manifest" href="manifest.webmanifest?v=1">
+  <meta name="apple-mobile-web-app-title" content="Naturquiz">
+  <title>Naturquiz</title>
+  <link rel="manifest" href="manifest.webmanifest?v=2">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,21 +21,23 @@
   <link rel="dns-prefetch" href="https://static.inaturalist.org">
   <link rel="dns-prefetch" href="https://commons.wikimedia.org">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=24">
-  <script defer src="species.js?v=4"></script>
-  <script defer src="taxonomy.js?v=2"></script>
+  <link rel="stylesheet" href="styles.css?v=27">
+  <script defer src="species.js?v=6"></script>
+  <script defer src="taxonomy.js?v=3"></script>
   <script defer src="features.js?v=2"></script>
-  <script defer src="features-extra.js?v=1"></script>
-  <script defer src="app.js?v=21"></script>
+  <script defer src="features-extra.js?v=2"></script>
+  <script defer src="indicator-values.js?v=2"></script>
+  <script defer src="app.js?v=22"></script>
   <script defer src="audio.js?v=9"></script>
-  <script defer src="extras.js?v=7"></script>
+  <script defer src="extras.js?v=9"></script>
+  <script defer src="profile.js?v=2"></script>
 </head>
 <body>
   <header class="app-header">
     <div class="app-bar">
-      <button id="home-button" class="app-brand" type="button" aria-current="page">Pflichtarten</button>
+      <button id="home-button" class="app-brand" type="button" aria-current="page">Naturquiz</button>
       <nav class="app-menu" aria-label="Hauptnavigation">
-        <button id="browse-button" type="button">Arten</button>
+        <button id="browse-button" type="button">Artenübersicht</button>
         <button id="stats-button" type="button">Lernstand</button>
         <button id="export-button" type="button">Export</button>
         <button id="import-button" type="button">Import</button>
@@ -52,9 +54,9 @@
   <main>
     <section id="setup-view" class="view setup-view" aria-labelledby="setup-title">
       <div class="intro">
-        <p class="eyebrow">Freiberger Pflichtartenheft</p>
-        <h1 id="setup-title">Artenquiz</h1>
-        <p>Pflichtarten mit wechselnden Fundfotos und Vogelstimmen üben. Der Lernstand bleibt auf diesem Gerät.</p>
+        <p class="eyebrow">Naturquiz</p>
+        <h1 id="setup-title">Arten lernen</h1>
+        <p>Pflanzen, Tiere, Tiergruppen und Vogelstimmen mit Fotos und Beschreibungen üben. Der Lernstand bleibt auf diesem Gerät.</p>
       </div>
 
       <form id="setup-form" class="setup-card">
@@ -252,6 +254,7 @@
                 <ul id="comparison-list"></ul>
               </div>
             </section>
+            <button id="profile-current" class="text-button profile-current" type="button">Vollständiges Artportrait</button>
             <section class="personal-study" aria-label="Eigene Lernnotizen">
               <div class="personal-study-actions">
                 <label class="mark-current"><input id="mark-current" type="checkbox"><span>Für später markieren</span></label>
@@ -292,15 +295,40 @@
     <section id="browse-view" class="view browse-view" hidden>
       <div class="browse-header">
         <button id="browse-back" class="text-button" type="button">Zurück</button>
-        <h1>Arten</h1>
-        <input id="browse-search" type="search" placeholder="Art, Gattung, Familie …" autocomplete="off">
+        <h1>Artenübersicht</h1>
+      </div>
+      <div class="browse-controls">
+        <label class="browse-control browse-search-control">
+          <span>Suche</span>
+          <span class="browse-search-field">
+            <input id="browse-search" type="search" placeholder="Name, Gattung, Familie oder Ordnung" autocomplete="off" spellcheck="false">
+            <button id="browse-search-clear" type="button" aria-label="Suche leeren" title="Suche leeren" hidden>×</button>
+          </span>
+        </label>
+        <label class="browse-control">
+          <span>Familie / Ordnung</span>
+          <select id="browse-taxonomy"><option value="all">Alle</option></select>
+        </label>
+        <label class="browse-control">
+          <span>Sortierung</span>
+          <select id="browse-sort">
+            <option value="name">Name A–Z</option>
+            <option value="latin">Wissenschaftlich A–Z</option>
+            <option value="level">Lernbedarf zuerst</option>
+          </select>
+        </label>
+        <button id="browse-layout" class="browse-layout" type="button" aria-pressed="false">Listenansicht</button>
       </div>
       <div class="browse-filters">
-        <button class="browse-filter active" data-filter="all" type="button">Alle</button>
-        <button class="browse-filter" data-filter="plant" type="button">Pflanzen</button>
-        <button class="browse-filter" data-filter="animal" type="button">Tiere</button>
-        <button class="browse-filter" data-filter="taxon" type="button">Tiergruppen</button>
-        <button class="browse-filter" data-filter="marked" type="button">Markierte</button>
+        <button class="browse-filter active" data-filter="all" type="button"><span>Alle</span><small data-filter-count="all"></small></button>
+        <button class="browse-filter" data-filter="plant" type="button"><span>Pflanzen</span><small data-filter-count="plant"></small></button>
+        <button class="browse-filter" data-filter="animal" type="button"><span>Tiere</span><small data-filter-count="animal"></small></button>
+        <button class="browse-filter" data-filter="taxon" type="button"><span>Tiergruppen</span><small data-filter-count="taxon"></small></button>
+        <button class="browse-filter" data-filter="marked" type="button"><span>Markierte</span><small data-filter-count="marked"></small></button>
+      </div>
+      <div class="browse-summary">
+        <p id="browse-count" aria-live="polite"></p>
+        <button id="browse-reset" class="text-button" type="button" hidden>Filter zurücksetzen</button>
       </div>
       <div id="browse-grid" class="browse-grid" aria-live="polite"></div>
       <button id="browse-more" class="button subtle wide" type="button" hidden>Mehr laden</button>
@@ -352,8 +380,24 @@
     </figure>
   </dialog>
 
+  <dialog id="species-profile" class="species-profile" aria-labelledby="profile-name">
+    <article class="profile-shell">
+      <header class="profile-header">
+        <div>
+          <p id="profile-kicker" class="eyebrow">Artportrait</p>
+          <h2 id="profile-name"></h2>
+          <em id="profile-latin"></em>
+        </div>
+        <button id="profile-close" class="profile-close" type="button" aria-label="Artportrait schließen" title="Schließen">×</button>
+      </header>
+      <nav id="profile-tabs" class="profile-tabs" role="tablist" aria-label="Bereiche des Artportraits"></nav>
+      <p id="profile-status" class="profile-status" role="status"></p>
+      <div id="profile-body" class="profile-body"></div>
+    </article>
+  </dialog>
+
   <footer>
-    <span>Pflichtartenheft, 12. Auflage 2020. Medien von iNaturalist- und Wikimedia-Commons-Mitwirkenden.</span>
+    <span>Ausgangsbasis: Freiberger Pflichtartenheft, 12. Auflage 2020. Medien von iNaturalist- und Wikimedia-Commons-Mitwirkenden.</span>
     <button id="install-button" class="footer-install" type="button" hidden>Auf diesem Gerät installieren</button>
   </footer>
 </body>
