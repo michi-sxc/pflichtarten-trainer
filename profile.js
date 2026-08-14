@@ -492,10 +492,24 @@ function sourceCard(title, use, status, url) {
 function renderProfileSources(item, data) {
   const name = profileNames(item)[0];
   const cards = [];
-  if (data.wiki) cards.push(sourceCard("Wikipedia", "Kurzbeschreibung", "CC BY-SA · mit Artikelattribution", data.wiki.url));
-  if (data.gbif) cards.push(sourceCard("GBIF", "Taxonomie, Nachweise und Karte", "offene API · live bzw. zwischengespeichert", `https://www.gbif.org/species/${data.gbif.usageKey}`));
+  const loadedSources = new Set();
+  const nameUse = source => item.nameSource?.name === source ? "deutscher Artname, " : "";
+  if (data.wiki) {
+    loadedSources.add("Wikipedia");
+    cards.push(sourceCard("Wikipedia", `${nameUse("Wikipedia")}Kurzbeschreibung`, "CC BY-SA · mit Artikelattribution", data.wiki.url));
+  }
+  if (data.gbif) {
+    loadedSources.add("GBIF");
+    cards.push(sourceCard("GBIF", `${nameUse("GBIF")}Taxonomie, Nachweise und Karte`, "offene API · live bzw. zwischengespeichert", `https://www.gbif.org/species/${data.gbif.usageKey}`));
+  }
   if (data.interactions?.length) cards.push(sourceCard("GloBI", "typisierte biotische Beziehungen", "offener Aggregator · Datensätze dynamisch", `https://api.globalbioticinteractions.org/interaction.json?sourceTaxon=${encodeURIComponent(name)}`));
-  if (data.inaturalist) cards.push(sourceCard("iNaturalist", "Taxonabgleich und Medien", "Medienlizenz jeweils am Bild", data.inaturalist.url));
+  if (data.inaturalist) {
+    loadedSources.add("iNaturalist");
+    cards.push(sourceCard("iNaturalist", `${nameUse("iNaturalist")}Taxonabgleich und Medien`, "Medienlizenz jeweils am Bild", data.inaturalist.url));
+  }
+  if (item.nameSource && !loadedSources.has(item.nameSource.name)) {
+    cards.push(sourceCard(item.nameSource.name, "deutscher Artname", "im Katalog mit direkter Herkunft gespeichert", item.nameSource.url));
+  }
   if (item.group === "plant") {
     const links = plantLinks(item, data);
     cards.push(sourceCard("Tichý et al. 2023", "europäische Zeigerwerte", "CC BY 4.0 · 8.908 Pflanzentaxa offline", PLANT_INDICATOR_META.url));

@@ -145,6 +145,11 @@ function iNaturalistSound(observation, sound) {
   };
 }
 
+function precomputedSounds(species) {
+  if (typeof PRECOMPUTED_BIRD_SOUNDS === "undefined") return [];
+  return PRECOMPUTED_BIRD_SOUNDS[cleanTaxonName(species.latin)] || [];
+}
+
 async function fetchINaturalistSounds(species) {
   const taxon = await resolveTaxon(species);
   const params = new URLSearchParams({
@@ -182,7 +187,7 @@ async function fetchBirdSound(species) {
   let candidates = birdSoundPools.get(species.id);
   if (!candidates) {
     const commons = await fetchCommonsSpeciesSounds(species).catch(() => []);
-    candidates = mergeSoundCandidates(commons);
+    candidates = mergeSoundCandidates(precomputedSounds(species), commons);
     if (!candidates.length) {
       candidates = mergeSoundCandidates(await fetchINaturalistSounds(species).catch(() => []));
     } else {
@@ -223,9 +228,24 @@ function updateSpectrogramProgress(progress) {
 
 function setSpectrogramMask(mask) {
   for (const layer of [elements.audioSpectrumBase, elements.audioSpectrumPlayed]) {
+    layer.classList.remove("precomputed");
+    layer.style.removeProperty("background-image");
     layer.style.webkitMaskImage = `url("${mask}")`;
     layer.style.maskImage = `url("${mask}")`;
   }
+  elements.audioSpectrum.classList.remove("loading", "unavailable");
+  elements.audioSpectrum.classList.add("ready");
+  elements.audioSpectrumNote.hidden = true;
+}
+
+function setSpectrogramImage(url) {
+  for (const layer of [elements.audioSpectrumBase, elements.audioSpectrumPlayed]) {
+    layer.style.removeProperty("-webkit-mask-image");
+    layer.style.removeProperty("mask-image");
+    layer.classList.add("precomputed");
+  }
+  elements.audioSpectrumBase.style.backgroundImage = `url("${url}")`;
+  elements.audioSpectrumPlayed.style.removeProperty("background-image");
   elements.audioSpectrum.classList.remove("loading", "unavailable");
   elements.audioSpectrum.classList.add("ready");
   elements.audioSpectrumNote.hidden = true;
@@ -328,6 +348,10 @@ function spectrogramMask(values, columns, rows) {
 
 async function renderSpectrogram(sound) {
   const token = ++spectrogramToken;
+  if (sound.spectrogramUrl) {
+    setSpectrogramImage(sound.spectrogramUrl);
+    return;
+  }
   const cached = spectrogramCache.get(sound.url);
   if (cached !== undefined) {
     if (cached) setSpectrogramMask(cached);

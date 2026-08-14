@@ -36,6 +36,7 @@ Die Oberfläche, Artliste, Merkmale und bereits verwendete Fotos funktionieren o
 - Wikimedia Commons als Bild-Fallback
 - mobil optimierter Audioplayer mit mehreren Format- und Quellen-Fallbacks
 - taxonomisch geprüfte Vogelstimmen von Wikimedia Commons und iNaturalist mit Attribution
+- lokal erzeugte Spektrogramme für offen lizenzierte iNaturalist-Aufnahmen, deren Audiodaten wegen CORS nicht im Browser analysiert werden können
 - Hinweise, Fehlerwiederholung und lokal gespeicherter Lernstand
 - Rücknavigation zur vorherigen Frage mit unverändertem Foto
 - Erkennungsmerkmale, Merkmalsfokus und Vergleichshinweise erst nach jeder Antwort
@@ -44,7 +45,7 @@ Die Oberfläche, Artliste, Merkmale und bereits verwendete Fotos funktionieren o
 - Sitzungsstatistik mit Trefferquote, Fragenzahl, Wiederholungen und Abdeckung
 - responsive Feldheft-Gestaltung mit Baskerville Old Face und JetBrains Mono Light
 - automatisierter Großkatalog mit insgesamt 8.232 Einträgen, darunter 3.261 zusätzlich importierte Pflanzen, 414 zusätzliche Vögel und 3.967 zusätzliche Insekten
-- jede importierte Art mit Kurzbeschreibung, deutscher Beobachtungszahl, Taxonomie, Fotoquelle und nachvollziehbarer Quellenkennzeichnung
+- jede importierte Art mit deutscher Beobachtungszahl, Taxonomie, Fotoquelle und nachvollziehbarer Quellenkennzeichnung; Artikeltexte und reine Basisdaten sind sichtbar getrennt
 - quellenbasierte Artportraits mit eigener Pflanzen- und Tierstruktur, ausführlicher GBIF-Taxonomie und regional zoombarer Nachweiskarte für Deutschland, Europa und Welt
 - automatisch geladene Wikipedia-Kurzportraits sowie typisierte Beziehungen aus GloBI, jeweils mit Attribution und Fachlink
 - 8.908 offline verfügbare europäische Pflanzentaxa mit harmonisierten Licht-, Temperatur-, Feuchte-, Reaktions-, Nährstoff- und Salzzeigerwerten
@@ -63,10 +64,18 @@ python tools/build-species-catalog.py
 python tools/build-species-catalog.py --plants 4500 --birds 600 --insects 6000
 ```
 
-Berücksichtigt werden aktive Art-Taxa mit Forschungsqualitäts-Fotobeobachtungen aus Deutschland, ohne als gefangen oder kultiviert markierte Beobachtungen. Passende Einleitungstexte der deutschsprachigen Wikipedia werden unter CC BY-SA mit Artikelattribution eingebettet. Bei fehlendem Artikel oder API-Drosselung erzeugt das Skript eine klar als iNaturalist-basiert erkennbare Taxonomie- und Beobachtungsbeschreibung.
+Der komplette Neuaufbau einschließlich Vogelstimmen-Spektrogrammen und harter Datenprüfung läuft mit einem Befehl:
+
+```powershell
+python tools/rebuild-all-data.py
+```
+
+Berücksichtigt werden aktive Art-Taxa mit Forschungsqualitäts-Fotobeobachtungen aus Deutschland, ohne als gefangen oder kultiviert markierte Beobachtungen. Deutsche Namen werden in der Reihenfolge iNaturalist-Ortspräferenz, exakt validierter Wikipedia-Artikel und deutsche GBIF-Checkliste übernommen. Passende Einleitungstexte der deutschsprachigen Wikipedia werden unter CC BY-SA mit Artikelattribution eingebettet. Bei fehlendem Artikel erzeugt das Skript ausdrücklich als Basisdaten bezeichnete Taxonomie- und Beobachtungsangaben; diese werden nicht als vollwertiges Artportrait ausgegeben.
+
+Die Zuordnung akzeptiert nur exakte wissenschaftliche Namen. Treffer, in denen der gesuchte Name lediglich als ähnliche Art erwähnt wird, werden verworfen. So wird beispielsweise `Acilius canaliculatus` nicht fälschlich mit dem deutschen Namen des ähnlichen `Acilius sulcatus` versehen.
 
 Der Import ist eine beobachtungsbasierte, nach Häufigkeit sortierte Lernliste und keine amtliche oder vollständige Deutschland-Checkliste. Seltene Arten, Irrgäste, eingeschleppte Arten und trotz Forschungsqualität fehlerhafte Bestimmungen können enthalten sein. Für eine kuratierte regionale Flora oder Fauna sollte die generierte Liste deshalb zusätzlich gegen Fachchecklisten geprüft werden.
 
-FloraWeb stellt die umfangreichen Steckbrieffelder derzeit nicht vollständig über eine offene Profil-API bereit. Die IUCN-API benötigt einen geschützten Zugangsschlüssel, der nicht in einer statischen PWA veröffentlicht werden darf. Deshalb werden diese Portale als nachvollziehbare Fachlinks eingebunden, statt ihre Seiten automatisiert zu kopieren.
+FloraWeb stellt die umfangreichen Steckbrieffelder derzeit nicht vollständig über eine offene Profil-API bereit. Die IUCN-API benötigt einen geschützten Zugangsschlüssel, der nicht in einer statischen PWA veröffentlicht werden darf. Auch viele Spezialseiten erlauben kein pauschales Kopieren ihrer Texte. Deshalb werden nur offen lizenzierte oder strukturierte Daten automatisiert eingebettet; weitere Portale bleiben nachvollziehbare Fachlinks.
 
 Tiergruppen werden auf der im Heft verlangten Ebene abgefragt. Die Frage nennt deshalb ausdrücklich den Rang, zum Beispiel Ordnung oder Familie.
