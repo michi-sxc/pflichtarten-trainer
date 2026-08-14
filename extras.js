@@ -135,7 +135,7 @@ function renderBrowsePage() {
 
     const body = document.createElement("div");
     body.className = "browse-card-body";
-    body.innerHTML = `<strong>${escapeHtml(item.german)}</strong>${item.scientificOnly ? "<em>kein etablierter deutscher Name</em>" : `<em>${escapeHtml(item.latin)}</em>`}`;
+    body.innerHTML = `<strong>${escapeHtml(item.german)}</strong>${item.scientificOnly ? "<em>kein belastbar belegter deutscher Artname</em>" : `<em>${escapeHtml(item.latin)}</em>`}`;
 
     const taxonomy = TAXONOMY_BY_ID[item.id];
     if (taxonomy) {
@@ -158,7 +158,8 @@ function renderBrowsePage() {
       source.href = item.descriptionSource;
       source.target = "_blank";
       source.rel = "noreferrer";
-      source.textContent = `${item.descriptionSourceName} · ${item.descriptionLicense}`;
+      const sourceType = item.metadataStatus === "basis" ? "Basisdaten" : "Kurzportrait";
+      source.textContent = `${sourceType} · ${item.descriptionSourceName} · ${item.descriptionLicense}`;
       body.appendChild(source);
     }
 
